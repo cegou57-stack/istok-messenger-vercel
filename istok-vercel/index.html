@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, color-scheme: dark">
+  <title>IStok Messenger v3.0</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+    body { background:#000; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:12px; }
+    .app { width:100%; max-width:420px; height:800px; max-height:94vh; background:#0d0d0d; border-radius:32px; display:flex; flex-direction:column; overflow:hidden; color:#e0e0e0; box-shadow:0 40px 80px rgba(0,0,0,0.6); }
+    .screen { display:none; flex-direction:column; height:100%; background:#0d0d0d; }
+    .screen.active { display:flex; }
+    .loading-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:24px; background:linear-gradient(145deg,#0a0a0a,#1a1a2e); }
+    .loading-logo { font-size:52px; font-weight:900; background:linear-gradient(135deg,#6c5ce7,#a29bfe,#fd79a8); -webkit-background-clip:text; -webkit-text-fill-color:transparent; animation:pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.8;transform:scale(1.05)} }
+    .loading-bar { width:200px; height:4px; background:#1a1a1a; border-radius:4px; overflow:hidden; }
+    .loading-fill { height:100%; background:linear-gradient(90deg,#6c5ce7,#a29bfe,#fd79a8); animation:fill 5s linear forwards; }
+    @keyframes fill { 0%{width:0%} 100%{width:100%} }
+    .header { padding:16px; font-size:20px; font-weight:700; background:#1a1a2e; display:flex; align-items:center; justify-content:space-between; min-height:56px; }
+    .back-btn { background:rgba(108,92,231,0.3); border:none; color:#a29bfe; width:36px; height:36px; border-radius:12px; cursor:pointer; font-size:18px; }
+    .content { flex:1; overflow-y:auto; padding:12px; }
+    .content::-webkit-scrollbar { width:4px; }
+    .content::-webkit-scrollbar-thumb { background:#2a2a3a; border-radius:8px; }
+    .bottom-nav { display:flex; background:#111118; padding:8px; justify-content:space-around; border-top:1px solid rgba(108,92,231,0.15); }
+    .nav-btn { flex:1; text-align:center; color:#555; font-size:11px; padding:8px; border:none; background:transparent; cursor:pointer; }
+    .nav-btn.active { color:#a29bfe; font-weight:700; }
+    .input-field { background:#1a1a1a; border:2px solid #252530; border-radius:14px; padding:14px; font-size:15px; color:#e0e0e0; outline:none; width:100%; margin-bottom:8px; }
+    .input-field:focus { border-color:#6c5ce7; }
+    .primary-btn { background:#6c5ce7; border:none; color:#fff; font-weight:700; padding:14px; border-radius:14px; cursor:pointer; width:100%; margin-top:4px; }
+    .secondary-btn { background:#1a1a1a; border:1px solid #333; color:#a29bfe; padding:10px 14px; border-radius:12px; cursor:pointer; font-size:13px; margin:4px 2px; }
+    .btn-danger { background:#d63031; border:none; color:#fff; font-weight:700; padding:12px; border-radius:14px; cursor:pointer; width:100%; }
+    .btn-gold { background:linear-gradient(135deg,#f0c040,#d68910); border:none; color:#000; font-weight:700; padding:12px; border-radius:14px; cursor:pointer; width:100%; }
+    .list-item { display:flex; align-items:center; justify-content:space-between; padding:14px; background:#111118; border-radius:14px; margin-bottom:6px; cursor:pointer; gap:8px; }
+    .list-item:active { background:#1a1a28; }
+    .tag { background:#1a1a28; padding:4px 10px; border-radius:10px; font-size:11px; color:#a29bfe; }
+    .tag-red { background:#2a1a1a; color:#ff7675; }
+    .tag-gold { background:#2a2000; color:#f0c040; }
+    .chat-msg { padding:10px 14px; border-radius:16px; margin:4px 0; max-width:80%; }
+    .msg-sent { background:#6c5ce7; margin-left:auto; }
+    .msg-received { background:#1a1a28; margin-right:auto; }
+    .msg-time { font-size:10px; opacity:0.6; text-align:right; margin-top:2px; }
+    .message-bar { display:flex; gap:8px; padding:10px; background:#111118; border-top:1px solid rgba(108,92,231,0.15); }
+    .avatar-circle { width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; color:#fff; margin-right:10px; flex-shrink:0; }
+    .modal { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:100; }
+    .modal-content { background:#111118; border-radius:20px; padding:20px; width:90%; max-width:380px; max-height:85vh; overflow-y:auto; }
+    .hidden { display:none !important; }
+    .nft-card { background:linear-gradient(135deg,#1a1a2e,#16213e); border-radius:16px; padding:16px; margin:8px 0; text-align:center; border:1px solid rgba(108,92,231,0.3); }
+    .star { color:#f0c040; }
+    .admin-level { padding:2px 8px; border-radius:8px; font-size:10px; font-weight:700; }
+    .level-10 { background:#ff7675; color:#fff; }
+    .level-5 { background:#f0c040; color:#000; }
+    .level-1 { background:#00b894; color:#000; }
+    .auction-badge { background:#e17055; color:#fff; padding:2px 8px; border-radius:8px; font-size:10px; animation:blink 1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div id="loadingScreen" class="screen active">
+    <div class="loading-screen"><div class="loading-logo">IStok</div><div class="loading-bar"><div class="loading-fill"></div></div><p style="color:#888;">v3.0 ЗАГРУЗКА...</p></div>
+  </div>
+
+  <div id="loginScreen" class="screen">
+    <div class="header" style="justify-content:center;">🌟 IStok v3.0</div>
+    <div class="content" style="display:flex;flex-direction:column;justify-content:center;padding:24px;">
+      <input type="text" id="loginInput" class="input-field" placeholder="Логин">
+      <input type="password" id="passwordInput" class="input-field" placeholder="Пароль">
+      <button class="primary-btn" id="loginBtn">🚀 Войти</button>
+      <button class="secondary-btn" style="margin-top:12px;width:100%;" id="registerBtn">✨ Создать аккаунт</button>
+    </div>
+  </div>
+
+  <div id="mainScreen" class="screen">
+    <div class="header" id="mainHeader">💬 Чаты</div>
+    <div style="padding:8px;"><input type="text" id="searchInput" class="input-field" placeholder="🔍 Поиск..."></div>
+    <div class="content" id="dynamicContent"></div>
+    <div class="bottom-nav">
+      <button class="nav-btn active" data-tab="chats">💬 Чаты</button>
+      <button class="nav-btn" data-tab="channels">📢 Каналы</button>
+      <button class="nav-btn" data-tab="nft">🎨 NFT</button>
+      <button class="nav-btn" data-tab="profile">👤 Профиль</button>
+    </div>
+  </div>
+
+  <div id="chatScreen" class="screen">
+    <div class="header"><button class="back-btn" id="backFromChat">←</button><span id="chatTitle">Чат</span></div>
+    <div class="content" id="chatMessages"></div>
+    <div class="message-bar"><input type="text" id="messageInput" class="input-field" placeholder="Сообщение..." style="flex:1;"><button class="primary-btn" id="sendMessageBtn" style="width:auto;">➤</button></div>
+  </div>
+
+  <div id="botChatScreen" class="screen">
+    <div class="header"><button class="back-btn" id="backFromBotChat">←</button><span id="botChatTitle">Бот</span></div>
+    <div class="content" id="botChatMessages"></div>
+    <div class="message-bar"><input type="text" id="botMessageInput" class="input-field" placeholder="Сообщение..." style="flex:1;"><button class="primary-btn" id="sendBotMessageBtn" style="width:auto;">➤</button></div>
+  </div>
+
+  <div id="channelScreen" class="screen">
+    <div class="header"><button class="back-btn" id="backFromChannel">←</button><span id="channelTitle">Канал</span></div>
+    <div class="content" id="channelContent"></div>
+    <div class="message-bar" id="channelActions" style="justify-content:center;gap:8px;"></div>
+  </div>
+
+  <div id="modalContainer" class="modal hidden"></div>
+</div>
+
+<script>
+const API = '/api';
+let token = '', currentUser = null, currentTab = 'chats';
+let currentChatId = null, currentBotChatId = null, currentChannelId = null;
+
+async function api(url, method='GET', body=null) {
+  const headers = {'Content-Type':'application/json'};
+  let fullUrl = API + url + (url.includes('?')?'&':'?') + 'token=' + encodeURIComponent(token);
+  const res = await fetch(fullUrl, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  if (!res.ok) { const err = await res.json().catch(()=>({detail:'Ошибка'})); throw new Error(err.detail || 'Ошибка'); }
+  return res.json();
+}
+
+const screens = {
+  loading: document.getElementById('loadingScreen'),
+  login: document.getElementById('loginScreen'),
+  main: document.getElementById('mainScreen'),
+  chat: document.getElementById('chatScreen'),
+  botChat: document.getElementById('botChatScreen'),
+  channel: document.getElementById('channelScreen'),
+};
+
+function showScreen(s) { Object.values(screens).forEach(x => x.classList.remove('active')); s.classList.add('active'); }
+async function showMainScreen() { showScreen(screens.main); await renderTab(currentTab); }
+
+async function renderTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'chats') await renderChats();
+  else if (tab === 'channels') await renderChannels();
+  else if (tab === 'nft') await renderNFT();
+  else await renderProfile();
+}
+
+async function renderChats() {
+  document.getElementById('mainHeader').textContent = '💬 Чаты';
+  let html = '<button class="secondary-btn" id="createBotBtn">🤖 Создать бота</button>';
+
+  try {
+    const usersData = await api('/users');
+    const users = usersData.users.filter(u => u.username !== currentUser?.username);
+    if (users.length) {
+      html += `<p style="color:#888;margin-top:8px;">👥 Пользователи (${users.length})</p>`;
+      users.forEach(u => html += `<div class="list-item" data-user="${u.username}"><div class="avatar-circle" style="background:#6c5ce7;">${u.username[0]}</div><span>${u.verified?'✅':''} ${u.custom_title||''} ${u.nft_badge||''} ${u.username} ${u.is_admin?'⭐':''}</span><span class="tag">Чат</span></div>`);
+    }
+
+    const botsData = await api('/bots');
+    if (botsData.bots.length) {
+      html += '<p style="color:#888;">🤖 Боты</p>';
+      botsData.bots.forEach(b => html += `<div class="list-item" data-bot="${b.id}"><div class="avatar-circle" style="background:${b.is_support?'#e17055':'#00b894'};">🤖</div><span>${b.verified?'✅':''} ${b.name}</span><span class="tag ${b.is_support?'tag-red':''}">${b.is_support?'Поддержка':'Python'}</span></div>`);
+    }
+
+    if (currentUser?.is_admin) {
+      const ticketsData = await api('/support_tickets');
+      html += `<p style="color:#e17055;">🔧 Админ</p><div class="list-item" id="supportBtn"><div class="avatar-circle" style="background:#e17055;">🆘</div><span>Поддержка (${ticketsData.tickets.length})</span></div>`;
+    }
+  } catch(e) { html += '<p style="color:#e17055;">Ошибка сервера</p>'; }
+
+  document.getElementById('dynamicContent').innerHTML = html;
+  document.querySelectorAll('[data-user]').forEach(el => el.addEventListener('click', () => {
+    currentChatId = [currentUser.username, el.dataset.user].sort().join('_');
+    document.getElementById('chatTitle').textContent = el.dataset.user;
+    showScreen(screens.chat);
+    loadChat();
+  }));
+  document.querySelectorAll('[data-bot]').forEach(el => el.addEventListener('click', () => {
+    currentBotChatId = el.dataset.bot;
+    document.getElementById('botChatTitle').textContent = el.querySelector('span').textContent;
+    showScreen(screens.botChat);
+  }));
+  document.getElementById('supportBtn')?.addEventListener('click', showSupportTickets);
+  document.getElementById('createBotBtn')?.addEventListener('click', showCreateBotModal);
+}
+
+async function renderChannels() {
+  document.getElementById('mainHeader').textContent = '📢 Каналы';
+  let html = '<button class="secondary-btn" id="createChannelBtn">+ Создать канал</button>';
+  try {
+    const data = await api('/channels');
+    data.channels.forEach(ch => {
+      const subs = JSON.parse(ch.subscribers || '[]');
+      html += `<div class="list-item" data-channel="${ch.id}"><span>${ch.verified?'✅':''} ${ch.nft_badge||''} ${ch.name}</span><span class="tag">${subs.length} подп.</span></div>`;
+    });
+  } catch(e) {}
+  document.getElementById('dynamicContent').innerHTML = html;
+  document.getElementById('createChannelBtn')?.addEventListener('click', showCreateChannelModal);
+  document.querySelectorAll('[data-channel]').forEach(el => el.addEventListener('click', () => {
+    currentChannelId = el.dataset.channel;
+    showScreen(screens.channel);
+    loadChannel();
+  }));
+}
+
+async function renderNFT() {
+  document.getElementById('mainHeader').textContent = '🎨 NFT Центр';
+  let html = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">';
+  html += '<button class="secondary-btn" id="nftShopBtn" style="flex:1;">🛒 Магазин</button>';
+  html += '<button class="secondary-btn" id="nftMyBtn" style="flex:1;">🎁 Мои NFT</button>';
+  html += '<button class="secondary-btn" id="nftAuctionBtn" style="flex:1;">🔨 Аукцион</button>';
+  html += '</div>';
+  html += '<div id="nftContent" style="text-align:center;color:#888;">Выберите раздел</div>';
+  document.getElementById('dynamicContent').innerHTML = html;
+
+  document.getElementById('nftShopBtn').addEventListener('click', loadNFTShop);
+  document.getElementById('nftMyBtn').addEventListener('click', loadMyNFTs);
+  document.getElementById('nftAuctionBtn').addEventListener('click', loadAuctions);
+}
+
+async function loadNFTShop() {
+  try {
+    const data = await api('/nft/shop');
+    let html = '<h3 style="color:#888;">🛒 Магазин NFT</h3>';
+    if (data.nfts.length === 0) html += '<p style="color:#555;">Все NFT раскуплены!</p>';
+    data.nfts.forEach(n => {
+      html += `<div class="nft-card"><div style="font-size:40px;">${n.emoji}</div><h3>${n.name}</h3><p>Уровень: ${n.level}/${n.max_level}</p><p class="star">⭐ ${n.stars}</p><button class="primary-btn buy-nft" data-id="${n.id}">Купить</button></div>`;
+    });
+    document.getElementById('nftContent').innerHTML = html;
+    document.querySelectorAll('.buy-nft').forEach(b => b.addEventListener('click', async () => {
+      try {
+        await api('/nft/buy', 'POST', {nft_id: b.dataset.id});
+        await updateUser();
+        loadNFTShop();
+      } catch(e) { alert('❌ ' + e.message); }
+    }));
+  } catch(e) { document.getElementById('nftContent').innerHTML = '<p style="color:#e17055;">Ошибка загрузки</p>'; }
+}
+
+async function loadMyNFTs() {
+  try {
+    const data = await api('/nft/my');
+    let html = '<h3 style="color:#888;">🎁 Мои NFT</h3>';
+    if (data.nfts.length === 0) html += '<p style="color:#555;">У вас нет NFT</p>';
+    data.nfts.forEach(n => {
+      html += `<div class="nft-card"><div style="font-size:40px;">${n.emoji}</div><h3>${n.name}</h3><p>Уровень: ${n.level}/${n.max_level} | ⭐ ${n.stars}</p>
+        <button class="secondary-btn upgrade-nft" data-id="${n.id}" ${n.level >= n.max_level ? 'disabled' : ''}>⬆️ Улучшить (${n.upgrade_cost * n.level}⭐)</button>
+        <button class="secondary-btn auction-nft" data-id="${n.id}" style="margin-top:4px;">🔨 На аукцион</button></div>`;
+    });
+    document.getElementById('nftContent').innerHTML = html;
+    document.querySelectorAll('.upgrade-nft').forEach(b => b.addEventListener('click', async () => {
+      try {
+        const result = await api('/nft/upgrade', 'POST', {nft_id: b.dataset.id});
+        alert(`✅ Улучшено до уровня ${result.new_level}!`);
+        await updateUser();
+        loadMyNFTs();
+      } catch(e) { alert('❌ ' + e.message); }
+    }));
+    document.querySelectorAll('.auction-nft').forEach(b => b.addEventListener('click', async () => {
+      const price = prompt('Начальная цена аукциона (⭐):', '500');
+      if (price) {
+        try {
+          await api('/nft/auction/start', 'POST', {nft_id: b.dataset.id, price: parseInt(price)});
+          alert('✅ Аукцион запущен на 24 часа!');
+          loadMyNFTs();
+        } catch(e) { alert('❌ ' + e.message); }
+      }
+    }));
+  } catch(e) { document.getElementById('nftContent').innerHTML = '<p style="color:#e17055;">Ошибка загрузки</p>'; }
+}
+
+async function loadAuctions() {
+  try {
+    const data = await api('/nft/auctions');
+    let html = '<h3 style="color:#888;">🔨 Аукционы NFT</h3>';
+    if (data.auctions.length === 0) html += '<p style="color:#555;">Нет активных аукционов</p>';
+    data.auctions.forEach(a => {
+      html += `<div class="nft-card"><div style="font-size:40px;">${a.emoji}</div><h3>${a.name}</h3><p>Уровень: ${a.level} | Текущая ставка: <span class="star">⭐ ${a.auction_price}</span></p><p style="font-size:11px;color:#888;">Лидер: ${a.owner || 'Нет ставок'}</p>
+        <button class="primary-btn bid-nft" data-id="${a.id}" data-price="${a.auction_price}">💰 Сделать ставку</button>
+        ${a.owner === currentUser?.username ? `<button class="btn-gold claim-nft" data-id="${a.id}" style="margin-top:4px;">🏆 Забрать NFT</button>` : ''}</div>`;
+    });
+    document.getElementById('nftContent').innerHTML = html;
+    document.querySelectorAll('.bid-nft').forEach(b => b.addEventListener('click', async () => {
+      const currentPrice = parseInt(b.dataset.price);
+      const bid = prompt('Ваша ставка (⭐):', currentPrice + 100);
+      if (bid && parseInt(bid) > currentPrice) {
+        try {
+          await api('/nft/auction/bid', 'POST', {nft_id: b.dataset.id, bid: parseInt(bid)});
+          await updateUser();
+          loadAuctions();
+        } catch(e) { alert('❌ ' + e.message); }
+      }
+    }));
+    document.querySelectorAll('.claim-nft').forEach(b => b.addEventListener('click', async () => {
+      try {
+        await api('/nft/auction/claim/' + b.dataset.id, 'POST');
+        alert('✅ NFT получен!');
+        await updateUser();
+        loadAuctions();
+      } catch(e) { alert('❌ ' + e.message); }
+    }));
+  } catch(e) { document.getElementById('nftContent').innerHTML = '<p style="color:#e17055;">Ошибка загрузки</p>'; }
+}
+
+async function updateUser() {
+  try {
+    const data = await api('/me');
+    currentUser = data.user;
+  } catch(e) {}
+}
+
+async function renderProfile() {
+  if (!currentUser) return;
+  try { await updateUser(); } catch(e) {}
+
+  document.getElementById('mainHeader').textContent = '👤 Профиль';
+  const levelClass = (currentUser.admin_level || 0) >= 10 ? 'level-10' : (currentUser.admin_level || 0) >= 5 ? 'level-5' : 'level-1';
+  const premiumNames = {'none':'Нет','normal':'Обычный','good':'Хороший','super':'Суперский'};
+
+  document.getElementById('dynamicContent').innerHTML = `
+    <div style="text-align:center;padding:20px;">
+      <div class="avatar-circle" style="width:70px;height:70px;font-size:30px;margin:0 auto;background:#6c5ce7;">${currentUser.username[0]}</div>
+      <h2>${currentUser.verified?'✅':''} ${currentUser.custom_title||''} ${currentUser.nft_badge||''} ${currentUser.username}</h2>
+      ${currentUser.is_admin ? `<span class="admin-level ${levelClass}">⭐ Админ Lv.${currentUser.admin_level}</span>` : ''}
+      <p style="color:#f0c040;font-size:28px;margin:8px 0;">⭐ ${currentUser.stars || 0}</p>
+      <p style="color:#888;">Премиум: ${premiumNames[currentUser.premium] || 'Нет'}</p>
+    </div>
+    ${currentUser.is_admin ? '<button class="primary-btn" id="adminPanelBtn" style="margin-top:8px;">🔧 Админ-панель</button>' : ''}
+    <button class="btn-danger" id="logoutBtn" style="margin-top:8px;">🚪 Выйти</button>`;
+
+  document.getElementById('logoutBtn')?.addEventListener('click', () => { token=''; currentUser=null; showScreen(screens.login); });
+  document.getElementById('adminPanelBtn')?.addEventListener('click', showAdminPanel);
+}
+
+async function loadChat() {
+  try {
+    const data = await api('/chat/' + currentChatId);
+    document.getElementById('chatMessages').innerHTML = (data.messages||[]).map(m => `
+      <div class="chat-msg ${m.from===currentUser.username?'msg-sent':'msg-received'}"><div style="font-size:11px;">${m.from}</div><div>${m.text}</div><div class="msg-time">${m.time}</div></div>
+    `).join('') || '<p style="color:#555;">Начните общение</p>';
+  } catch(e) {}
+}
+
+async function loadChannel() {
+  try {
+    const data = await api('/channel/' + currentChannelId);
+    const ch = data.channel;
+    const subs = JSON.parse(ch.subscribers||'[]');
+    const isSub = subs.includes(currentUser.username);
+    document.getElementById('channelContent').innerHTML = `<div style="text-align:center;"><h2>${ch.verified?'✅':''} ${ch.name}</h2><p>${subs.length} подп.</p></div>${(data.posts||[]).map(p => `<div class="list-item"><span>${p.text}</span></div>`).join('')}`;
+    document.getElementById('channelActions').innerHTML = `<button class="${isSub?'secondary-btn':'primary-btn'}" id="toggleSubBtn">${isSub?'✅ Отписаться':'📢 Подписаться'}</button>`;
+    document.getElementById('toggleSubBtn').addEventListener('click', async () => {
+      await api('/toggle_subscribe/' + currentChannelId, 'POST');
+      loadChannel();
+    });
+  } catch(e) {}
+}
+
+async function showSupportTickets() {
+  const data = await api('/support_tickets');
+  let html = `<p>Тикеты (${data.tickets.length}):</p>`;
+  data.tickets.forEach(t => html += `<div class="list-item"><span>#${t.id.slice(-4)} ${t.user}</span><span style="color:#888;">${t.status}</span></div>`);
+  showModal(html);
+}
+
+async function showAdminPanel() {
+  try {
+    const users = await api('/users');
+    const channels = await api('/channels');
+    const bots = await api('/bots');
+    const logs = await api('/admin/logs');
+
+    let html = '<div style="max-height:450px;overflow-y:auto;">';
+    html += '<p style="color:#888;">👥 Пользователи:</p>';
+    users.users.forEach(u => {
+      html += `<div class="list-item"><span>${u.verified?'✅':''} ${u.nft_badge||''} ${u.username} ${u.is_admin?'⭐'+u.admin_level:''}</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="secondary-btn verify-u" data-u="${u.username}">✅</button>
+          <button class="secondary-btn ban-u" data-u="${u.username}">🚫</button>
+          <button class="secondary-btn mute-u" data-u="${u.username}">🔇</button>
+          <button class="secondary-btn admin-u" data-u="${u.username}">⭐</button>
+          <button class="secondary-btn stars-u" data-u="${u.username}">💫</button>
+          <button class="secondary-btn title-u" data-u="${u.username}">📝</button>
+        </div></div>`;
+    });
+    html += '<p style="color:#888;">📢 Каналы:</p>';
+    channels.channels.forEach(ch => html += `<div class="list-item"><span>${ch.name}</span><button class="secondary-btn verify-ch" data-id="${ch.id}">✅</button></div>`);
+    html += '<p style="color:#888;">🤖 Боты:</p>';
+    bots.bots.forEach(b => html += `<div class="list-item"><span>${b.name}</span><button class="secondary-btn verify-bot" data-id="${b.id}">✅</button></div>`);
+    html += `<p style="color:#888;">📋 Последние логи (${logs.logs.length}):</p>`;
+    logs.logs.slice(0, 10).forEach(l => html += `<div style="font-size:11px;color:#666;">${l.time} — ${l.admin}: ${l.action} → ${l.target}</div>`);
+    html += '</div>';
+
+    showModal('🔧 Админ-панель v3.0', html);
+
+    setTimeout(() => {
+      document.querySelectorAll('.verify-u').forEach(b => b.addEventListener('click', async () => { await api('/admin/verify_user','POST',{target:b.dataset.u}); showAdminPanel(); }));
+      document.querySelectorAll('.ban-u').forEach(b => b.addEventListener('click', async () => { await api('/admin/ban_user','POST',{target:b.dataset.u}); showAdminPanel(); }));
+      document.querySelectorAll('.mute-u').forEach(b => b.addEventListener('click', async () => { await api('/admin/mute_user','POST',{target:b.dataset.u}); showAdminPanel(); }));
+      document.querySelectorAll('.admin-u').forEach(b => b.addEventListener('click', async () => { await api('/admin/toggle_admin','POST',{target:b.dataset.u}); showAdminPanel(); }));
+      document.querySelectorAll('.stars-u').forEach(b => b.addEventListener('click', async () => {
+        const amount = prompt('Сколько звёзд выдать?');
+        if (amount) { await api('/admin/grant_stars','POST',{target:b.dataset.u, amount: parseInt(amount)}); showAdminPanel(); }
+      }));
+      document.querySelectorAll('.title-u').forEach(b => b.addEventListener('click', async () => {
+        const title = prompt('Новый титул:');
+        if (title !== null) { await api('/admin/set_title','POST',{target:b.dataset.u, title}); showAdminPanel(); }
+      }));
+      document.querySelectorAll('.verify-ch').forEach(b => b.addEventListener('click', async () => { await api('/admin/verify_channel/'+b.dataset.id,'POST'); showAdminPanel(); }));
+      document.querySelectorAll('.verify-bot').forEach(b => b.addEventListener('click', async () => { await api('/admin/verify_bot/'+b.dataset.id,'POST'); showAdminPanel(); }));
+    }, 100);
+  } catch(e) { alert('Ошибка загрузки админки'); }
+}
+
+function showModal(title, bodyHtml) {
+  document.getElementById('modalContainer').innerHTML = `<div class="modal-content"><h3>${title}</h3>${bodyHtml}<button class="secondary-btn" style="margin-top:12px;width:100%;" onclick="document.getElementById('modalContainer').classList.add('hidden')">Закрыть</button></div>`;
+  document.getElementById('modalContainer').classList.remove('hidden');
+}
+function showCreateChannelModal() {
+  showModal('Создать канал', '<input id="chName" class="input-field" placeholder="Название"><button class="primary-btn" id="confirmCh">Создать</button>');
+  document.getElementById('confirmCh').addEventListener('click', async () => {
+    await api('/create_channel', 'POST', {name: document.getElementById('chName').value.trim()});
+    document.getElementById('modalContainer').classList.add('hidden');
+    await renderChannels();
+  });
+}
+function showCreateBotModal() {
+  showModal('Создать бота', '<input id="botName" class="input-field" placeholder="Имя"><input id="botCode" class="input-field" placeholder="Код"><button class="primary-btn" id="confirmBot">Создать</button>');
+  document.getElementById('confirmBot').addEventListener('click', async () => {
+    await api('/create_bot', 'POST', {name: document.getElementById('botName').value, code: document.getElementById('botCode').value});
+    document.getElementById('modalContainer').classList.add('hidden');
+    await renderChats();
+  });
+}
+
+// Отправка сообщений
+document.getElementById('sendMessageBtn').addEventListener('click', async () => {
+  const text = document.getElementById('messageInput').value.trim();
+  if (!text) return;
+  await api('/send_message', 'POST', {chat_id: currentChatId, text});
+  document.getElementById('messageInput').value = '';
+  loadChat();
+});
+document.getElementById('sendBotMessageBtn').addEventListener('click', async () => {
+  const text = document.getElementById('botMessageInput').value.trim();
+  if (!text) return;
+  await api('/send_bot_message/' + currentBotChatId, 'POST', {chat_id: currentBotChatId, text});
+  document.getElementById('botMessageInput').value = '';
+});
+
+// Навигация
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => renderTab(b.dataset.tab)));
+document.getElementById('backFromChat').addEventListener('click', showMainScreen);
+document.getElementById('backFromBotChat').addEventListener('click', showMainScreen);
+document.getElementById('backFromChannel').addEventListener('click', showMainScreen);
+
+// Логин
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const u = document.getElementById('loginInput').value.trim();
+  const p = document.getElementById('passwordInput').value.trim();
+  if (!u || !p) return;
+  try {
+    const data = await api('/login', 'POST', {username: u, password: p});
+    token = data.token;
+    currentUser = data.user;
+    showMainScreen();
+  } catch(e) { alert('❌ ' + e.message); }
+});
+document.getElementById('registerBtn').addEventListener('click', async () => {
+  const u = document.getElementById('loginInput').value.trim();
+  const p = document.getElementById('passwordInput').value.trim();
+  if (!u || !p) return;
+  try {
+    await api('/register', 'POST', {username: u, password: p});
+    alert('✅ Аккаунт создан!');
+  } catch(e) { alert('❌ ' + e.message); }
+});
+
+// Вход по Enter
+document.getElementById('passwordInput').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('loginBtn').click(); });
+document.getElementById('messageInput').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('sendMessageBtn').click(); });
+
+// Старт
+setTimeout(() => showScreen(screens.login), 5000);
+showScreen(screens.loading);
+</script>
+</body>
+</html>
